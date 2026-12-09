@@ -13,6 +13,7 @@ from .const import DOMAIN, PLATFORMS, CONF_COUNTER_ID
 from .statistics_sync import async_continue_history, async_last_history_day
 from .consumption import consumption_summary
 from .cost_history import cost_history
+from .cost_statistics import async_sync_cost_statistics
 from .recorder_history import async_recorder_daily_readings, async_recorder_multi_year_summary
 from .history import daily_readings
 from .year_merge import merge_year_readings
@@ -181,6 +182,14 @@ class SuezCoordinator(DataUpdateCoordinator):
                     year_measures, today,
                     tariff,
                 ))
+                try:
+                    async_sync_cost_statistics(
+                        self.hass, str(data[CONF_COUNTER_ID]),
+                        {r.day: r.liters for r in daily_readings(year_measures)},
+                        today, tariff,
+                    )
+                except Exception:
+                    _LOGGER.exception("SUEZ cost statistics sync failed")
                 _LOGGER.debug(
                     "SUEZ year history: %d days read from Recorder",
                     len(recorded),
