@@ -20,6 +20,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         SuezDiagnosticSensor(coordinator, entry, key, name)
         for key, name in (
             ("last_sync", "Last successful sync"),
+            ("last_api_fetch", "Last successful API fetch"),
+            ("next_api_check", "Next scheduled check (estimated)"),
             ("last_reading_day", "Last reading day"),
             ("history_last_day", "Last historical day"),
             ("history_pending_days", "Historical days pending"),
@@ -89,6 +91,8 @@ class SuezDiagnosticSensor(SuezBaseSensor):
         super().__init__(coordinator, entry)
         self._key = key
         self._attr_name = name
+        if key in {"last_api_fetch", "next_api_check"}:
+            self._attr_device_class = SensorDeviceClass.TIMESTAMP
         self._attr_unique_id = f"{entry.data['counter_id']}_diagnostic_{key}"
 
     @property
