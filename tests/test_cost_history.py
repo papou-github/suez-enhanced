@@ -28,15 +28,21 @@ class CostHistoryTests(unittest.TestCase):
         result = cost_history([reading("2026-01-01", 100), reading("2026-01-02", 0)], date(2026, 1, 4), 10)
         self.assertEqual(result["daily_cost_history"], [["2026-01-01", 1.0], ["2026-01-02", 0.0]])
         self.assertEqual(result["cumulative_cost_history"], [["2026-01-01", 1.0], ["2026-01-02", 1.0]])
+        self.assertEqual(result["daily_consumption_history"], [["2026-01-01", 100], ["2026-01-02", 0]])
 
     def test_missing_day_not_filled_and_cumulative_stops(self):
         result = cost_history([reading("2026-01-01", 100), reading("2026-01-03", 200)], date(2026, 1, 5), 10)
         self.assertEqual(result["daily_cost_history"], [["2026-01-01", 1.0], ["2026-01-03", 2.0]])
         self.assertEqual(result["cumulative_cost_history"], [["2026-01-01", 1.0]])
 
-    def test_provisional_days_excluded(self):
+    def test_confirmed_yesterday_included(self):
         result = cost_history([reading("2026-01-01", 100), reading("2026-01-02", 200)], date(2026, 1, 3), 10)
-        self.assertEqual(result["daily_cost_history"], [["2026-01-01", 1.0]])
+        self.assertEqual(result["daily_cost_history"], [["2026-01-01", 1.0], ["2026-01-02", 2.0]])
+        self.assertEqual(result["daily_consumption_history"], [["2026-01-01", 100], ["2026-01-02", 200]])
+
+    def test_missing_yesterday_and_today_excluded(self):
+        result = cost_history([reading("2026-01-01", 100), reading("2026-01-03", 200)], date(2026, 1, 3), 10)
+        self.assertEqual(result["daily_consumption_history"], [["2026-01-01", 100]])
 
     def test_zero_tariff_no_chart(self):
         self.assertEqual(cost_history([], date(2026, 1, 3), 0)["daily_cost_history"], [])
