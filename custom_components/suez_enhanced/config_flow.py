@@ -6,6 +6,7 @@ from homeassistant.const import CONF_USERNAME, CONF_PASSWORD
 from pysuez.suez_client import SuezClient
 from .const import DOMAIN, CONF_COUNTER_ID
 from .tariffs import parse_tariffs
+from .poll_schedule import DEFAULT_RESUME_TIME
 
 class SuezEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
@@ -57,6 +58,7 @@ class SuezEnhancedOptionsFlow(config_entries.OptionsFlow):
                 ): bool,
                 vol.Required("price_per_m3", default=self.config_entry.options.get("price_per_m3", 0.0)): vol.All(vol.Coerce(float), vol.Range(min=0, max=100)),
                 vol.Optional("tariff_history", default=(user_input or self.config_entry.options).get("tariff_history", "")): selector.TextSelector(selector.TextSelectorConfig(multiline=True)),
+                vol.Required("daily_resume_time", default=self.config_entry.options.get("daily_resume_time", DEFAULT_RESUME_TIME)): selector.TimeSelector(),
                 vol.Required("older_history_import_enabled", default=self.config_entry.options.get("older_history_import_enabled", False)): bool,
             }),
         )
