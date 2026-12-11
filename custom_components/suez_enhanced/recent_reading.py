@@ -31,3 +31,8 @@ def without_provisional_yesterday(measures, target_day: date):
     return [m for m in measures if (
         (m.date.date() if isinstance(m.date, datetime) else m.date) != target_day
     )]
+
+
+def without_unindexed_zeros(measures):
+    """Exclude zero placeholders from raw API telemetry, not Recorder history."""
+    return [m for m in measures if not (m.volume == 0 and m.index is None)]
