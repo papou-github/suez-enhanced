@@ -19,7 +19,7 @@ from .history import daily_readings
 from .year_merge import merge_year_readings
 from .tariffs import TariffSchedule
 from .daily_cache import DailyTelemetryCache
-from .recent_reading import confirmed_yesterday, without_provisional_yesterday
+from .recent_reading import confirmed_yesterday, without_provisional_yesterday, without_unindexed_zeros
 from .backfill import async_forward_backfill
 from .older_history import async_discover_older_history
 from .historical_archive import HistoricalArchive
@@ -45,6 +45,7 @@ class SuezCoordinator(DataUpdateCoordinator):
         self._archive = HistoricalArchive(hass, entry.entry_id, entry.data[CONF_COUNTER_ID])
         self._recent_cache_day = None
         self._recent_cache = None
+        self._last_api_fetch = None
         self._persistent_cache = DailyTelemetryCache(hass, entry.entry_id, entry.data[CONF_COUNTER_ID])
     async def _async_update_data(self):
         data = self.entry.data
@@ -86,6 +87,7 @@ class SuezCoordinator(DataUpdateCoordinator):
                 recent = await client.fetch_telemetry(
                     TelemetryMode.DAILY, today - timedelta(days=35), today
                 )
+                self._last_api_fetch = dt_util.utcnow()
                 self._recent_cache_day = today
                 self._recent_cache = recent
             valid = [m for m in recent if m.index is not None]
@@ -100,7 +102,9 @@ class SuezCoordinator(DataUpdateCoordinator):
             yesterday = confirmed_yesterday(recent, target_day)
             # An unindexed zero for yesterday is provisional, not 0 L usage.
             # Do not pass it to costs or consumption summaries either.
-            confirmed_recent = without_provisional_yesterday(recent, target_day)
+            confirmed_recent = without_unindexed_zeros(without_provisional_yesterday(recent, target_day))
+            self.update_interval = timedelta(hours=1 if yesterday is None else 6)
+            diagnostics["last_api_fetch"] = self._last_api_fetch
             diagnostics["last_reading_day"] = latest.date.isoformat()
             diagnostics["last_sync"] = dt_util.utcnow().isoformat()
 
@@ -132,7 +136,7 @@ class SuezCoordinator(DataUpdateCoordinator):
                     diagnostics["history_status"] = (
                         "backfill_pending" if last_day < earliest - timedelta(days=1) and write
                         else "import_requested" if write and preview["new_days"]
-                        else "disabled" if not write else "up_to_date"
+                        else "disabled" if not write else "waiting_for_readings" if diagnostics["history_pending_days"] > preview["new_days"] else "up_to_date"
                     )
                     diagnostics["history_pending_days"] = max(
                         0, diagnostics["history_pending_days"] - preview["new_days"]
@@ -235,6 +239,7 @@ class SuezCoordinator(DataUpdateCoordinator):
             diagnostics["archive_reading_days"] = len(archive_data["days"])
             diagnostics["archive_scan_cursor"] = archive_cursor
             diagnostics["archive_empty_windows"] = archive_data.get("empty_windows", 0)
+            diagnostics["next_api_check"] = dt_util.utcnow() + self.update_interval
             return {
                 **summary,
                 "index": latest.index / 1000,
@@ -243,6 +248,7 @@ class SuezCoordinator(DataUpdateCoordinator):
                 **diagnostics,
             }
         except Exception as exc:
+            self.update_interval = timedelta(hours=1)
             raise UpdateFailed(f"SUEZ API request failed: {type(exc).__name__}") from exc
         finally:
             if connected:
