@@ -39,6 +39,12 @@ class RecentReadingTests(unittest.TestCase):
         self.assertIsNone(module.confirmed_yesterday(rows, self.day))
         self.assertEqual(module.without_provisional_yesterday(rows, self.day), rows)
 
+    def test_historical_unindexed_zero_is_excluded(self):
+        rows = [measure("2026-11-08", 0, 482905),
+                measure("2026-11-09", 0, None),
+                measure("2026-11-10", 123, 483028)]
+        self.assertEqual(module.without_unindexed_zeros(rows), [rows[0], rows[2]])
+
     def test_provisional_zero_not_reused_when_api_updates(self):
         cached = [measure("2026-11-11", 0, None)]
         refreshed = [measure("2026-11-11", 146, None)]
