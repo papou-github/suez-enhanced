@@ -25,12 +25,14 @@
           "history_sync_enabled": "Automatic historical statistics synchronization",
           "price_per_m3": "Water price (€/m³)",
           "tariff_history": "Tariff history (YYYY-MM-DD;price)",
-          "older_history_import_enabled": "Import older history"
+          "older_history_import_enabled": "Import older history",
+          "daily_resume_time": "Daily resume time"
         },
         "data_description": {
           "history_sync_enabled": "Continue compatible SUEZ historical statistics after a two-day safety delay.",
           "price_per_m3": "Estimated EUR per cubic meter, optionally including wastewater charges. Set 0 to disable cost estimate.",
-          "tariff_history": "One change per line: YYYY-MM-DD;8.40. Dates before the first change use the base price. No fixed subscription charges."
+          "tariff_history": "One change per line: YYYY-MM-DD;8.40. Dates before the first change use the base price. No fixed subscription charges.",
+          "daily_resume_time": "Home Assistant local time to resume polling the day after a confirmed reading. Missing readings are retried hourly."
         },
         "description": "**Historical water prices (per m³)**\\n\\nEnter **one tariff change per line** in the field below using `YYYY-MM-DD;price`.\\n\\nExample:\\n```text\\n2025-01-01;7.92\\n2026-01-01;8.40\\n```\\n\\nEach price applies from its effective date until the next change. Before the first date, the base price is used. Fixed subscription charges are excluded."
       }

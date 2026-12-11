@@ -19,6 +19,7 @@ from .history import daily_readings
 from .year_merge import merge_year_readings
 from .tariffs import TariffSchedule
 from .daily_cache import DailyTelemetryCache
+from .poll_schedule import DEFAULT_RESUME_TIME, next_check
 from .recent_reading import confirmed_yesterday, without_provisional_yesterday, without_unindexed_zeros
 from .backfill import async_forward_backfill
 from .older_history import async_discover_older_history
@@ -103,7 +104,6 @@ class SuezCoordinator(DataUpdateCoordinator):
             # An unindexed zero for yesterday is provisional, not 0 L usage.
             # Do not pass it to costs or consumption summaries either.
             confirmed_recent = without_unindexed_zeros(without_provisional_yesterday(recent, target_day))
-            self.update_interval = timedelta(hours=1 if yesterday is None else 6)
             diagnostics["last_api_fetch"] = self._last_api_fetch
             diagnostics["last_reading_day"] = latest.date.isoformat()
             diagnostics["last_sync"] = dt_util.utcnow().isoformat()
@@ -239,7 +239,11 @@ class SuezCoordinator(DataUpdateCoordinator):
             diagnostics["archive_reading_days"] = len(archive_data["days"])
             diagnostics["archive_scan_cursor"] = archive_cursor
             diagnostics["archive_empty_windows"] = archive_data.get("empty_windows", 0)
-            diagnostics["next_api_check"] = dt_util.utcnow() + self.update_interval
+            now = dt_util.now()
+            deadline = next_check(now, yesterday is not None and now.date() == today,
+                                  self.entry.options.get("daily_resume_time", DEFAULT_RESUME_TIME))
+            self.update_interval = deadline - now.astimezone(deadline.tzinfo)
+            diagnostics["next_api_check"] = deadline
             return {
                 **summary,
                 "index": latest.index / 1000,
@@ -294,7 +298,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _async_full_history_after_discovery(hass, entry, coordinator.history_lock),
             f"suez_enhanced_older_history_{entry.entry_id}",
         )
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     return True
+
+
+async def _async_options_updated(hass, entry):
+    """Reload only this integration to apply changed options and schedule."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
