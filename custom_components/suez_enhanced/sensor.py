@@ -127,6 +127,7 @@ class SuezConsumptionSensor(SuezBaseSensor):
             "year_start": self.coordinator.data.get("consumption_year_start"),
         }
         if self._key == "estimated_year_to_date_cost_eur":
+            attributes["daily_consumption_history"] = self.coordinator.data.get("daily_consumption_history", [])
             attributes["daily_cost_history"] = self.coordinator.data.get("daily_cost_history", [])
             attributes["cumulative_cost_history"] = self.coordinator.data.get("cumulative_cost_history", [])
         return attributes
