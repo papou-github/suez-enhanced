@@ -205,7 +205,7 @@ class SuezCoordinator(DataUpdateCoordinator):
                 )
                 summary["estimated_year_to_date_cost_eur"] = None
                 summary["consumption_year_start"] = year_start.isoformat()
-                summary.update({"daily_cost_history": [], "cumulative_cost_history": []})
+                summary.update({"daily_consumption_history": [], "daily_cost_history": [], "cumulative_cost_history": []})
             # Read-only multi-year summaries, refreshed at most once per day.
             # Do not expose thousands of daily points as sensor attributes.
             try:
