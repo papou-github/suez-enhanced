@@ -18,6 +18,7 @@ from homeassistant.components.recorder.statistics import (
 from homeassistant.const import UnitOfVolume
 from homeassistant.util.unit_conversion import VolumeConverter
 
+from .recent_reading import without_unindexed_zeros
 from .history import daily_readings, local_midnight_utc, select_consecutive, validate_index_deltas
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,7 +69,7 @@ async def async_continue_history(hass, counter_id: str, measures: list, *, write
     last_day = last_start.astimezone(PARIS).date() - timedelta(days=1)
     today = datetime.now(PARIS).date()
     latest_eligible_day = today - timedelta(days=2)
-    readings = daily_readings(measures)
+    readings = daily_readings(without_unindexed_zeros(measures))
     selected = select_consecutive(readings, last_day, latest_eligible_day)
     # Validate available index deltas including the day immediately preceding the import.
     context = [r for r in readings if last_day <= r.day <= latest_eligible_day]
