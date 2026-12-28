@@ -5,6 +5,7 @@ from homeassistant.helpers import selector
 from homeassistant.const import CONF_USERNAME, CONF_PASSWORD
 from pysuez.suez_client import SuezClient
 from .const import DOMAIN, CONF_COUNTER_ID
+from .api_client import async_close_client
 from .tariffs import parse_tariffs
 from .poll_schedule import DEFAULT_RESUME_TIME
 
@@ -31,7 +32,7 @@ class SuezEnhancedConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except Exception:
                 errors["base"] = "cannot_connect"
             finally:
-                await client.close_session()
+                await async_close_client(client)
         schema = vol.Schema({vol.Required(CONF_USERNAME): str, vol.Required(CONF_PASSWORD): str})
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 

@@ -6,7 +6,9 @@ from datetime import date, timedelta
 from homeassistant.util import dt as dt_util
 import logging
 
-from pysuez.suez_client import SuezClient, TelemetryMode
+from pysuez.suez_client import SuezClient
+
+from .api_client import async_fetch_daily, api_error_reason
 
 from .const import CONF_COUNTER_ID
 from .historical_archive import HistoricalArchive
@@ -20,7 +22,7 @@ EMPTY_LIMIT = 4
 RETRY_SECONDS = 3600
 
 
-async def async_discover_older_history(hass, entry) -> None:
+async def async_discover_older_history(hass, entry, api_ready: asyncio.Event) -> None:
     """Archive older API readings without ever changing legacy Recorder statistics.
 
     Disabled by default until integration testing confirms SUEZ API behavior.
@@ -47,12 +49,14 @@ async def async_discover_older_history(hass, entry) -> None:
     while end >= floor and empty < EMPTY_LIMIT:
         if entry.options.get("older_history_import_enabled", False) is not True:
             return
+        await api_ready.wait()
         start = max(floor, end - timedelta(days=WINDOW - 1))
-        client = SuezClient(entry.data["username"], entry.data["password"], entry.data[CONF_COUNTER_ID])
         failed = False
         try:
-            await client._connect()
-            measures = await client.fetch_telemetry(TelemetryMode.DAILY, start - timedelta(days=1), end)
+            client = SuezClient(entry.data["username"], entry.data["password"], entry.data[CONF_COUNTER_ID])
+            measures = await async_fetch_daily(client, start - timedelta(days=1), end)
+            if not api_ready.is_set():
+                continue
             if measures is None or not isinstance(measures, (list, tuple)):
                 raise ValueError("Invalid SUEZ historical API response")
             # Only commit after a successful API response. An empty response
@@ -63,11 +67,9 @@ async def async_discover_older_history(hass, entry) -> None:
             _LOGGER.info("SUEZ historical archive scanned %s..%s: %d readings", start, end, len(valid))
         except asyncio.CancelledError:
             raise
-        except Exception:
-            _LOGGER.exception("SUEZ older-history discovery retry scheduled at %s", start)
+        except Exception as exc:
+            _LOGGER.warning("SUEZ older-history discovery retry scheduled at %s (%s)", start, api_error_reason(exc))
             failed = True
-        finally:
-            await client.close_session()
         if failed:
             await asyncio.sleep(RETRY_SECONDS)
             continue
