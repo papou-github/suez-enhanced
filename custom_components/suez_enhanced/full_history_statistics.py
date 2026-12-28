@@ -89,7 +89,7 @@ async def async_append_full_history(hass, counter_id: str, readings: dict[date, 
     await get_instance(hass).async_block_till_done()
     return len(batch)
 
-async def async_sync_full_history(hass, entry, history_lock, *, pause_seconds: int = 300) -> None:
+async def async_sync_full_history(hass, entry, history_lock, *, api_ready=None, pause_seconds: int = 300) -> None:
     """Copy discovered archive + existing legacy readings to a new series.
 
     Wait for the older-history scanner to finish before creating the first
@@ -109,7 +109,11 @@ async def async_sync_full_history(hass, entry, history_lock, *, pause_seconds: i
     while True:
         if entry.options.get("older_history_import_enabled", False) is not True:
             return
+        if api_ready is not None:
+            await api_ready.wait()
         async with history_lock:
+            if api_ready is not None and not api_ready.is_set():
+                continue
             payload = await archive.load()
             today = dt_util.now().date()
             days = {
@@ -119,6 +123,8 @@ async def async_sync_full_history(hass, entry, history_lock, *, pause_seconds: i
             for year in range(today.year - 5, today.year + 1):
                 for reading in await async_recorder_daily_readings(hass, counter, year):
                     days[reading.day] = reading.liters
+            if api_ready is not None and not api_ready.is_set():
+                continue
             try:
                 count = await async_append_full_history(hass, counter, days)
             except Exception:

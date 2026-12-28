@@ -21,6 +21,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
         for key, name in (
             ("last_sync", "Last successful sync"),
             ("last_api_fetch", "Last successful API fetch"),
+            ("last_api_error", "Last API error"),
+            ("data_source", "Data source"),
             ("next_api_check", "Next scheduled check (estimated)"),
             ("last_reading_day", "Last reading day"),
             ("history_last_day", "Last historical day"),
@@ -127,6 +129,9 @@ class SuezConsumptionSensor(SuezBaseSensor):
             "year_start": self.coordinator.data.get("consumption_year_start"),
         }
         if self._key == "estimated_year_to_date_cost_eur":
+            attributes["year_to_date_through"] = self.coordinator.data.get("year_to_date_through")
+            attributes["period_end"] = attributes["year_to_date_through"]
+            attributes["data_source"] = self.coordinator.data.get("data_source")
             attributes["daily_consumption_history"] = self.coordinator.data.get("daily_consumption_history", [])
             attributes["daily_cost_history"] = self.coordinator.data.get("daily_cost_history", [])
             attributes["cumulative_cost_history"] = self.coordinator.data.get("cumulative_cost_history", [])
